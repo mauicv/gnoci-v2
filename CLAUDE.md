@@ -15,7 +15,7 @@ Uses `uv` (Python 3.12, `uv_build` backend, src layout).
 
 Dependency groups: `sim` holds MuJoCo Playground (MuJoCo/MJX/JAX), jax2onnx and ffmpeg for simulation and training; `control` (numpy, onnxruntime, rustypot, evdev, gpiod, smbus2) is for on-robot code and must stay free of the sim stack; `dev` holds pytest. Core `[project] dependencies` is only `click`, so add each new dependency to the group that needs it.
 
-- Train: `uv run python -m gnoci_v2.training.runner` (checkpoints go to `checkpoints/<name>/`, with the env config in `env_config.json`). Uses `domain_randomize` from `sim_mj/randomize.py`.
+- Train: `uv run python -m gnoci_v2.training.runner [--seed N]` (`--seed` defaults to 0, and each seed gives a different run from the same code; checkpoints go to `checkpoints/<name>/`, with the env config in `env_config.json`). Uses `domain_randomize` from `sim_mj/randomize.py`.
 - Export a checkpoint for the robot: `uv run python scripts/convert_policy_jax2onnx.py --name <checkpoint>` writes `models/<name>/policy.onnx` and `config.json` (its `action_scale`). `models/` is committed. `checkpoints/`, `logs/`, `videos/` and `code_ref/` are git-ignored.
 - Run the policy on the robot: `gnoci run --model <name> [--start-delay 5] [--fall-tilt 60] [--close-loop] [--torque-off] [--stream] [--record logs/hang/real.npz] [--verbose]`. Without `--close-loop` the policy runs but nothing is sent to the servos. It stops (torque off, recording saved) once the filter reads more than `--fall-tilt` degrees of tilt for 0.1 s. Hardware checks: `gnoci test-servos`, `test-imu`, `test-contacts`, `test-joystick`, and `gnoci measure-imu-offsets`.
 - Open the model in the MuJoCo viewer: `uv run python -m mujoco.viewer --mjcf=src/gnoci_v2/sim_mj/desc/scene.xml`

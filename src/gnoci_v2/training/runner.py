@@ -48,6 +48,12 @@ def main() -> None:
     )
     # parser.add_argument("--num_timesteps", type=int, default=300000000)
     parser.add_argument("--num_timesteps", type=int, default=150000000)
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=0,
+        help="PPO random seed; change it to get a different run from the same code",
+    )
     parser.add_argument("--env", type=str, default="joystick", help="env")
     parser.add_argument("--task", type=str, default="flat_terrain", help="Task to run")
     parser.add_argument(

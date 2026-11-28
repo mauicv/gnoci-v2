@@ -42,6 +42,8 @@ class BaseRunner(ABC):
         self.action_size = None
         self.obs_size = None
         self.num_timesteps = args.num_timesteps
+        # PPO seed: network init, env resets, domain randomization and pushes.
+        self.seed = getattr(args, "seed", 0)
         self.restore_checkpoint_path = None
         # Control steps per checkpoint video; 0 disables videos.
         self.video_steps = getattr(args, "video_steps", 500)
@@ -169,6 +171,7 @@ class BaseRunner(ABC):
         else:
             network_factory = ppo_networks.make_ppo_networks
         self.ppo_training_params["num_timesteps"] = self.num_timesteps
+        self.ppo_training_params["seed"] = self.seed
         print(f"PPO params: {self.ppo_training_params}")
 
         train_fn = functools.partial(
