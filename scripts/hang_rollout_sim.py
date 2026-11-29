@@ -62,7 +62,12 @@ def rollout(model, policy, steps, commands, action_delay=0.0, real_imu=None, act
   n_sub = int(round(CTRL_DT / SIM_DT))
   delay = int(round(action_delay / SIM_DT))
   data = mujoco.MjData(model)
-  data.qpos[:] = 0.0  # Home: every joint at 0, as the robot is after init_servos.
+  # Home: every joint at 0, as the robot is after init_servos. With a free torso
+  # (floor_rollout_sim.py) the home keyframe also stands it on the floor.
+  if model.nkey:
+    mujoco.mj_resetDataKeyframe(model, data, model.key("home").id)
+  else:
+    data.qpos[:] = 0.0
   data.ctrl[:] = 0.0
   mujoco.mj_forward(model, data)
 

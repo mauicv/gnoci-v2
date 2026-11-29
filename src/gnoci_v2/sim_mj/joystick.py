@@ -91,6 +91,17 @@ def default_config() -> config_dict.ConfigDict:
           action_delay_range=[0, 15],
           imu_delay_range=[0, 5],
       ),
+      # IMU errors fixed for each episode, added to the observation only (the
+      # rewards and termination use the true values): the IMU's frame tilted
+      # by up to tilt rad in roll and in pitch (mounting, calibration, the
+      # filter's slow error: the robot leans 2-4 deg right and 3-4 deg back
+      # of the sim on the floor, 2026-11-29), which rotates both the gravity
+      # and the gyro, and a gyro bias of up to gyro_bias rad/s per axis (the
+      # robot's after calibration is up to about 0.017).
+      imu_bias_config=config_dict.create(
+          tilt=0.05,  # About 3 deg.
+          gyro_bias=0.03,
+      ),
       lin_vel_x=[-0.3, 0.3],
       lin_vel_y=[-0.2, 0.2],
       ang_vel_yaw=[-1.0, 1.0],
@@ -334,6 +345,19 @@ class GnociV2Joystick(GnociV2Env):
         imu_key, (), latency.imu_delay_range[0], latency.imu_delay_range[1] + 1
     )
     info["target_history"] = jp.tile(data.ctrl, (self._target_history_len, 1))
+
+    # IMU errors for this episode (see imu_bias_config).
+    bias = self._config.imu_bias_config
+    rng, tilt_key, gyro_key = jax.random.split(info["rng"], 3)
+    info["rng"] = rng
+    roll, pitch = jax.random.uniform(tilt_key, (2,), minval=-bias.tilt, maxval=bias.tilt)
+    info["imu_rot"] = math.quat_to_mat(math.quat_mul(
+        math.axis_angle_to_quat(jp.array([1.0, 0.0, 0.0]), roll),
+        math.axis_angle_to_quat(jp.array([0.0, 1.0, 0.0]), pitch),
+    ))
+    info["gyro_bias"] = jax.random.uniform(
+        gyro_key, (3,), minval=-bias.gyro_bias, maxval=bias.gyro_bias
+    )
     info["imu_history"] = jp.tile(
         self._imu_reading(data), (self._max_imu_delay + 1, 1)
     )
@@ -452,6 +476,11 @@ class GnociV2Joystick(GnociV2Env):
     else:
       gyro = self.get_gyro(data)
       gravity = data.site_xmat[self._site_id].T @ jp.array([0, 0, -1])
+    # The episode's IMU errors: a tilted frame (imu_rot is the IMU's frame in
+    # the site's) and a gyro bias. The privileged state keeps the true values.
+    true_gyro, true_gravity = gyro, gravity
+    gyro = info["imu_rot"].T @ gyro + info["gyro_bias"]
+    gravity = info["imu_rot"].T @ gravity
     info["rng"], noise_rng = jax.random.split(info["rng"])
     noisy_gyro = (
         gyro
@@ -516,9 +545,9 @@ class GnociV2Joystick(GnociV2Env):
 
     privileged_state = jp.hstack([
         state,
-        gyro,  # 3
+        true_gyro,  # 3
         accelerometer,  # 3
-        gravity,  # 3
+        true_gravity,  # 3
         linvel,  # 3
         global_angvel,  # 3
         joint_angles - self._default_pose,
