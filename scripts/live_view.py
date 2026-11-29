@@ -23,6 +23,7 @@ import numpy as np
 
 from gnoci_v2.networking.client import Client
 from gnoci_v2.sim_mj.constants import SIM_PATH
+from gnoci_v2.sim_mj.joints import JointIndex
 
 SCENE = SIM_PATH / "desc" / "scene.xml"
 
@@ -72,7 +73,8 @@ def apply_obs(model, data, obs, height):
   """Writes the observation's pose into data and runs mj_forward."""
   data.qpos[0:3] = [0.0, 0.0, height]
   data.qpos[3:7] = gravity_to_quat(obs[GRAVITY])
-  data.qpos[7:13] = obs[JOINT_POS]
+  # The servo joints (their backlash joints stay at 0).
+  data.qpos[JointIndex(model, JOINT_NAMES).qpos] = obs[JOINT_POS]
   data.qvel[:] = 0.0
   mujoco.mj_forward(model, data)
 
@@ -95,7 +97,7 @@ def status_text(model, obs, gravity_error, rate):
       f"{roll:+.1f} deg",
       f"{pitch:+.1f} deg",
   ]
-  # qpos[7 + i] is joint i. Flag any angle outside the sim's joint range.
+  # Flag any angle outside the sim's joint range.
   for i, name in enumerate(JOINT_NAMES):
     angle = obs[JOINT_POS][i]
     low, high = model.jnt_range[model.joint(name).id]

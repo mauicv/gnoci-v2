@@ -37,6 +37,7 @@ import numpy as np
 
 from gnoci_v2.control.main import GAIT_FREQ
 from gnoci_v2.control.predict import DEFAULT_MODEL, PolicyRunner
+from gnoci_v2.sim_mj.joints import JointIndex
 from measure_servo_response_sim import fixed_base_model
 
 OUT_DIR = Path("logs/hang")
@@ -71,8 +72,7 @@ def rollout(model, policy, steps, commands, action_delay=0.0, real_imu=None, act
   data.ctrl[:] = 0.0
   mujoco.mj_forward(model, data)
 
-  qpos_adr = [model.jnt_qposadr[model.joint(j).id] for j in JOINTS]
-  dof_adr = [model.jnt_dofadr[model.joint(j).id] for j in JOINTS]
+  joints = JointIndex(model, JOINTS)  # Read with the gear slack, as the servos do.
   act_ids = [model.actuator(j).id for j in JOINTS]
   imu = model.site("imu").id
   gyro_adr = model.sensor_adr[model.sensor("gyro").id]
@@ -93,7 +93,7 @@ def rollout(model, policy, steps, commands, action_delay=0.0, real_imu=None, act
       gravity = data.site_xmat[imu].reshape(3, 3).T @ np.array([0.0, 0.0, -1.0])
     obs = np.concatenate([
         gyro, gravity, commands[k],
-        data.qpos[qpos_adr], data.qvel[dof_adr],
+        joints.angles(data.qpos), joints.velocities(data.qvel),
         last_action,
         np.cos(phase), np.sin(phase),
     ])

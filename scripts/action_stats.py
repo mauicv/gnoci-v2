@@ -88,7 +88,7 @@ def make_rollout(env, policy, num_envs, num_steps):
       out = {
           "action": action,
           "target": state.info["motor_targets"],
-          "joint_vel": state.data.qvel[:, 6:],
+          "joint_vel": state.data.qvel[:, env._qvel_adr],
           "contact": state.info["last_contact"],
           "alive": alive,
       }

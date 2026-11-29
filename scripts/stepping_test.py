@@ -197,6 +197,7 @@ def run_robot(targets, amp, freq, seg, phase, log, start_delay):
 
 def run_sim(targets, amp, freq, seg, phase, log):
   import mujoco
+  from gnoci_v2.sim_mj.joints import JointIndex
   from gnoci_v2.control.filter import ComplementaryFilter
   from gnoci_v2.sim_mj.constants import SIM_PATH
 
@@ -208,8 +209,7 @@ def run_sim(targets, amp, freq, seg, phase, log):
   data = mujoco.MjData(model)
   mujoco.mj_resetDataKeyframe(model, data, model.key("home").id)
   mujoco.mj_forward(model, data)
-  qadr = [model.jnt_qposadr[model.joint(j).id] for j in joints]
-  dadr = [model.jnt_dofadr[model.joint(j).id] for j in joints]
+  jidx = JointIndex(model, joints)  # Read with the gear slack, as the servos do.
   act = [model.actuator(j).id for j in joints]
   gyro_adr = model.sensor_adr[model.sensor("gyro").id]
   acc_adr = model.sensor_adr[model.sensor("accelerometer").id]
@@ -242,7 +242,7 @@ def run_sim(targets, amp, freq, seg, phase, log):
   for k, target in enumerate(targets):
     accel, gyro = sensors()
     gravity = filt.gravity
-    obs = observation(gyro, gravity, data.qpos[qadr].copy(), data.qvel[dadr].copy(),
+    obs = observation(gyro, gravity, jidx.angles(data.qpos), jidx.velocities(data.qvel),
                       last_action, phase[k])
     log.add(k * DT, obs, target, gravity, accel, np.full(6, np.nan), amp[k], freq[k], seg[k])
     last_action = target / log.action_scale

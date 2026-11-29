@@ -37,6 +37,7 @@ import mujoco
 import numpy as np
 
 from gnoci_v2.sim_mj.constants import SIM_PATH
+from gnoci_v2.sim_mj.joints import JointIndex
 
 SCENE = SIM_PATH / "desc" / "scene.xml"
 OUT_DIR = Path("logs/servo_step")
@@ -66,9 +67,8 @@ def simulate_step(model, joint, step, pre, duration, delay=0.0):
   """
   data = mujoco.MjData(model)
   actuator = model.actuator(joint).id
-  joint_id = model.joint(joint).id
-  qpos_adr = model.jnt_qposadr[joint_id]
-  dof_adr = model.jnt_dofadr[joint_id]
+  # Read with the gear slack, as the servo's encoder does.
+  reading = JointIndex(model, [joint])
   dt = model.opt.timestep
   n_pre = int(round(pre / dt))
   n_post = int(round(duration / dt))
@@ -80,8 +80,8 @@ def simulate_step(model, joint, step, pre, duration, delay=0.0):
     if t >= delay - 1e-9:
       data.ctrl[actuator] = step
     times.append(t)
-    positions.append(data.qpos[qpos_adr])
-    velocities.append(data.qvel[dof_adr])
+    positions.append(reading.angles(data.qpos)[0])
+    velocities.append(reading.velocities(data.qvel)[0])
     mujoco.mj_step(model, data)
   return np.array(times), np.array(positions), np.array(velocities)
 

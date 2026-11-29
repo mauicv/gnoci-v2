@@ -11,6 +11,7 @@ from mujoco_playground._src import mjx_env
 
 from gnoci_v2.sim_mj.base import GnociV2Env
 from gnoci_v2.sim_mj import constants as consts
+from gnoci_v2.sim_mj.joints import JOINTS, JointIndex
 
 
 def default_config() -> config_dict.ConfigDict:
@@ -129,10 +130,13 @@ class GnociV2Joystick(GnociV2Env):
 
   def _post_init(self) -> None:
     self._init_q = jp.array(self._mj_model.keyframe("home").qpos)
-    self._default_pose = jp.array(self._mj_model.keyframe("home").qpos[7:])
+    # The servo joints, and their gear slack (see joints.py).
+    self._joints = JointIndex(self._mj_model)
+    self._qpos_adr = jp.array(self._joints.qpos)
+    self._qvel_adr = jp.array(self._joints.dof)
+    self._default_pose = self._init_q[self._qpos_adr]
 
-    # Note: First joint is freejoint.
-    self._lowers, self._uppers = self.mj_model.jnt_range[1:].T
+    self._lowers, self._uppers = self.mj_model.jnt_range[self._joints.ids].T
     c = (self._lowers + self._uppers) / 2
     r = self._uppers - self._lowers
     self._soft_lowers = c - 0.5 * r * self._config.soft_joint_pos_limit_factor
@@ -143,13 +147,13 @@ class GnociV2Joystick(GnociV2Env):
 
     hip_indices = []
     for hip_name in hip_names:
-      hip_indices.append(self._mj_model.joint(hip_name).qposadr - 7)
+      hip_indices.append(JOINTS.index(hip_name))
     self._hip_indices = jp.array(hip_indices)
 
     knee_indices = []
     knee_names = ['right_knee', 'left_knee']
     for knee_name in knee_names:
-      knee_indices.append(self._mj_model.joint(knee_name).qposadr - 7)
+      knee_indices.append(JOINTS.index(knee_name))
     self._knee_indices = jp.array(knee_indices)
 
     # fmt: off
@@ -185,11 +189,11 @@ class GnociV2Joystick(GnociV2Env):
 
     qpos_noise_scale = np.zeros(6)
     hip_ids = [
-        self._mj_model.joint(name).qposadr[0] - 7
+        JOINTS.index(name)
         for name in ['left_hip_lat', 'left_hip', 'right_hip_lat', 'right_hip']
     ]
     knee_ids = [
-        self._mj_model.joint(name).qposadr[0] - 7
+        JOINTS.index(name)
         for name in ['left_knee', 'right_knee']
     ]
     qpos_noise_scale[hip_ids] = self._config.noise_config.scales.hip_pos
@@ -269,11 +273,11 @@ class GnociV2Joystick(GnociV2Env):
     new_quat = math.quat_mul(qpos[3:7], quat)
     qpos = qpos.at[3:7].set(new_quat)
 
-    # qpos[7:]=+U(-0.1, 0.1), kept inside the joint limits.
+    # Servo joints +U(-0.1, 0.1), kept inside the joint limits (slack starts at 0).
     rng, key = jax.random.split(rng)
-    qpos = qpos.at[7:].set(
+    qpos = qpos.at[self._qpos_adr].set(
         jp.clip(
-            qpos[7:] + jax.random.uniform(key, (6,), minval=-0.1, maxval=0.1),
+            qpos[self._qpos_adr] + jax.random.uniform(key, (6,), minval=-0.1, maxval=0.1),
             self._lowers,
             self._uppers,
         )
@@ -289,7 +293,7 @@ class GnociV2Joystick(GnociV2Env):
         self.mj_model,
         qpos=qpos,
         qvel=qvel,
-        ctrl=qpos[7:],
+        ctrl=qpos[self._qpos_adr],
         impl=self.mjx_model.impl.value,
         naconmax=self._config.naconmax,
         njmax=self._config.njmax,
@@ -497,7 +501,8 @@ class GnociV2Joystick(GnociV2Env):
         * self._config.noise_config.scales.gravity
     )
 
-    joint_angles = data.qpos[7:]
+    # What the servos read: the servo joint plus its slack.
+    joint_angles = self._joints.angles(data.qpos)
     info["rng"], noise_rng = jax.random.split(info["rng"])
     noisy_joint_angles = (
         joint_angles
@@ -506,7 +511,7 @@ class GnociV2Joystick(GnociV2Env):
         * self._qpos_noise_scale
     )
 
-    joint_vel = data.qvel[6:]
+    joint_vel = self._joints.velocities(data.qvel)
     info["rng"], noise_rng = jax.random.split(info["rng"])
     noisy_joint_vel = (
         joint_vel
@@ -593,7 +598,7 @@ class GnociV2Joystick(GnociV2Env):
         "action_rate": self._cost_action_rate(
             action, info["last_act"], info["last_last_act"]
         ),
-        "energy": self._cost_energy(data.qvel[6:], data.actuator_force),
+        "energy": self._cost_energy(data.qvel[self._qvel_adr], data.actuator_force),
         # Feet related rewards.
         "feet_slip": self._cost_feet_slip(data, contact, info),
         "feet_clearance": self._cost_feet_clearance(data, info),
@@ -613,14 +618,14 @@ class GnociV2Joystick(GnociV2Env):
         # Other rewards.
         "alive": self._reward_alive(),
         "termination": self._cost_termination(done),
-        "stand_still": self._cost_stand_still(info["command"], data.qpos[7:]),
+        "stand_still": self._cost_stand_still(info["command"], data.qpos[self._qpos_adr]),
         # Pose related rewards.
         "joint_deviation_hip": self._cost_joint_deviation_hip(
-            data.qpos[7:], info["command"]
+            data.qpos[self._qpos_adr], info["command"]
         ),
-        "joint_deviation_knee": self._cost_joint_deviation_knee(data.qpos[7:]),
-        "dof_pos_limits": self._cost_joint_pos_limits(data.qpos[7:]),
-        "pose": self._cost_pose(data.qpos[7:]),
+        "joint_deviation_knee": self._cost_joint_deviation_knee(data.qpos[self._qpos_adr]),
+        "dof_pos_limits": self._cost_joint_pos_limits(data.qpos[self._qpos_adr]),
+        "pose": self._cost_pose(data.qpos[self._qpos_adr]),
     }
 
   # Tracking rewards.

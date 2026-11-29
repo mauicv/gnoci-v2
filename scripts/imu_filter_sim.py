@@ -26,6 +26,7 @@ import argparse
 from pathlib import Path
 
 import mujoco
+from gnoci_v2.sim_mj.joints import JointIndex
 import numpy as np
 
 from gnoci_v2.control.filter import ComplementaryFilter
@@ -52,7 +53,7 @@ def episode(model, policy, command, steps, feed, rng, alpha, frame_fn=None):
   mujoco.mj_resetDataKeyframe(model, data, model.key("home").id)
   # As training's reset: joints +U(-0.1, 0.1), kept inside their limits.
   qadr = [model.jnt_qposadr[model.joint(j).id] for j in JOINTS]
-  dadr = [model.jnt_dofadr[model.joint(j).id] for j in JOINTS]
+  joints = JointIndex(model, JOINTS)  # Read with the gear slack, as the servos do.
   lo, hi = model.jnt_range[[model.joint(j).id for j in JOINTS]].T
   data.qpos[qadr] = np.clip(rng.uniform(-0.1, 0.1, 6), lo, hi)
   data.ctrl[:] = data.qpos[qadr]
@@ -92,7 +93,7 @@ def episode(model, policy, command, steps, feed, rng, alpha, frame_fn=None):
     acc, gyro = sensors()
     obs = np.concatenate([
         gyro, g_filt if feed == "filter" else g_true, command,
-        data.qpos[qadr], data.qvel[dadr], last_action,
+        joints.angles(data.qpos), joints.velocities(data.qvel), last_action,
         np.cos(phase), np.sin(phase),
     ])
     action = policy.predict(obs)

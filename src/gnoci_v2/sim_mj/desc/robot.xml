@@ -17,6 +17,14 @@
         <joint damping="0.60" frictionloss="0.052" armature="0.028" />
         <position kp="17.8" kv="0.0" forcerange="-3.35 3.35" />
       </default>
+      <default class="backlash">
+        <!-- Gear slack: a passive joint after each servo joint, free over +/- 0.5 deg
+             (as Open Duck Mini). No frictionloss, so randomize.py leaves it alone.
+             Armature 0.001, not ODM's 0.01: it adds to the link's own inertia in the
+             gap (0.0014-0.0047), and 0.01 made the links 3-8x too heavy there. A stiff
+             limit (4 ms; the default is 20 ms) keeps the light joint inside its range. -->
+        <joint damping="0.01" frictionloss="0" armature="0.001" limited="true" range="-0.008726646259971648 0.008726646259971648" solreflimit="0.004 1" />
+      </default>
       <default class="visual">
         <geom type="mesh" contype="0" conaffinity="0" group="2" />
       </default>
@@ -68,6 +76,7 @@
       <geom type="mesh" class="visual" pos="-0.0095994 3.6e-06 0.013" quat="1 0 -0 0" mesh="head_battery" material="head_battery_material" mass="0.089" />
       <body name="left_hip" pos="0 0.0238038 0" quat="0.5 -0.5 -0.5 0.5">
         <joint axis="0 0 -1" name="left_hip_lat" type="hinge" class="sts3215" range="-0.23 0.628" />
+        <joint axis="0 0 -1" name="left_hip_lat_backlash" type="hinge" class="backlash" />
         <!-- Part left_hip -->
         <geom type="mesh" class="visual" pos="-0.024 -0.0125 0.0116" quat="0.5 0.5 0.5 -0.5" mesh="left_hip" material="left_hip_material" mass="0.02" />
         <!-- Part left_serv_2 -->
@@ -78,6 +87,7 @@
         <geom type="mesh" class="visual" pos="-0.024 -0.0125 0.0114" quat="0.5 0.5 0.5 -0.5" mesh="left_serv_1_horn" material="left_serv_1_horn_material" mass="0.001" />
         <body name="left_upper_leg" pos="0.062788 -0.000195368 0.0321" quat="0.241845 -0.664463 -0.241845 0.664463">
           <joint axis="0 0 -1" name="left_hip" type="hinge" class="sts3215" range="-1.08 1.53" />
+          <joint axis="0 0 -1" name="left_hip_backlash" type="hinge" class="backlash" />
           <!-- Part left_serv_2_horn_back -->
           <geom type="mesh" class="visual" pos="0.0207 0.0125 0.0866" quat="0.707107 -0.707107 0 -0" mesh="left_serv_2_horn_back" material="left_serv_2_horn_back_material" mass="0.001" />
           <!-- Part left_upper_leg -->
@@ -88,6 +98,7 @@
           <geom type="mesh" class="visual" pos="0.0207 0.0125 0.0864" quat="0.707107 -0.707107 -0 -0" mesh="left_serv_2_horn" material="left_serv_2_horn_material" mass="0.001" />
           <body name="left_lower_leg" pos="-0 -0.1 -0.000382036" quat="0.866025 0 0 0.5">
             <joint axis="0 0 -1" name="left_knee" type="hinge" class="sts3215" range="-0.95 2.92" />
+            <joint axis="0 0 -1" name="left_knee_backlash" type="hinge" class="backlash" />
             <!-- Part left_serv_3_horn -->
             <geom type="mesh" class="visual" pos="0.0207 0.1125 0.0864" quat="0.707107 -0.707107 0 -0" mesh="left_serv_3_horn" material="left_serv_3_horn_material" mass="0.001" />
             <!-- Part left_foot_base -->
@@ -114,6 +125,7 @@
       </body>
       <body name="right_hip" pos="0 -0.0238038 0" quat="0.5 -0.5 -0.5 0.5">
         <joint axis="0 0 -1" name="right_hip_lat" type="hinge" class="sts3215" range="-0.628 0.23" />
+        <joint axis="0 0 -1" name="right_hip_lat_backlash" type="hinge" class="backlash" />
         <!-- Part right_serv_1_horn_back -->
         <geom type="mesh" class="visual" pos="0.024 -0.0125 0.0118" quat="0.5 0.5 0.5 -0.5" mesh="right_serv_1_horn_back" material="right_serv_1_horn_back_material" mass="0.001" />
         <!-- Part right_hip -->
@@ -124,6 +136,7 @@
         <geom type="mesh" class="visual" pos="0.024 -0.0125 0.0114" quat="0.5 0.5 0.5 -0.5" mesh="right_serv_1_horn" material="right_serv_1_horn_material" mass="0.001" />
         <body name="right_upper_leg" pos="-0.062788 -0.000195368 0.0321" quat="0.664463 0.241845 0.664463 0.241845">
           <joint axis="0 0 1" name="right_hip" type="hinge" class="sts3215" range="-1.08 1.53" />
+          <joint axis="0 0 1" name="right_hip_backlash" type="hinge" class="backlash" />
           <!-- Part right_upper_leg -->
           <geom type="mesh" class="visual" pos="0.0207 -0.0125 0.0864" quat="0.707107 0.707107 -0 0" mesh="right_upper_leg" material="right_upper_leg_material" mass="0.026" />
           <!-- Part right_serv_2_horn_back -->
@@ -134,6 +147,7 @@
           <geom type="mesh" class="visual" pos="0.0207 -0.0125 0.086018" quat="0.707107 0.707107 -0 0" mesh="right_serv_3" material="right_serv_3_material" mass="0.059" />
           <body name="right_lower_leg" pos="-0 0.1 -0.000382036" quat="0.866025 -0 0 -0.5">
             <joint axis="0 0 1" name="right_knee" type="hinge" class="sts3215" range="-0.95 2.92" />
+            <joint axis="0 0 1" name="right_knee_backlash" type="hinge" class="backlash" />
             <!-- Part right_foot_limit_switch_1 -->
             <geom type="mesh" class="visual" pos="0.0207 -0.1125 0.0862" quat="0.707107 0.707107 -0 0" mesh="right_foot_limit_switch_1" material="right_foot_limit_switch_1_material" mass="0.003" />
             <!-- Part right_serv_3_horn -->
@@ -290,7 +304,7 @@
     <contact name="right_sole_toe_left_floor_found" geom1="right_sole_toe_left" geom2="floor" reduce="mindist" num="1" data="found" />
   </sensor>
   <keyframe>
-    <key name="home" qpos="0 0 0.202981 1 0 0 0 0 0 0 0 0 0" ctrl="0 0 0 0 0 0" />
+    <key name="home" qpos="0 0 0.202981 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" ctrl="0 0 0 0 0 0" />
   </keyframe>
   <equality />
 </mujoco>

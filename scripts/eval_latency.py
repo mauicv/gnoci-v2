@@ -83,7 +83,7 @@ def make_rollout(env, policy, num_envs, num_steps, fixed_command):
       yaw_rate = jax.vmap(env.get_gyro)(state.data)[:, 2]
       lin_err = jp.linalg.norm(linvel - command[:, :2], axis=-1)
       yaw_err = jp.abs(yaw_rate - command[:, 2])
-      joint_vel = state.data.qvel[:, 6:]
+      joint_vel = state.data.qvel[:, env._qvel_adr]
       a = alive.astype(jp.float32)
       sums = {
           "alive_steps": sums["alive_steps"] + a,

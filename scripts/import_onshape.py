@@ -23,6 +23,8 @@ What it does to the export:
   mesh, or --sole-radius). With a flat patch and edges rounded at one radius
   (spherical corners), that is the exact shape on a flat floor, for any tilt up to
   where the edge arc meets the top of the part.
+- Each servo joint is followed by a passive {joint}_backlash joint (gear slack,
+  as Open Duck Mini; the range is in robot.xml's "backlash" default class).
 - Sites: imu at the centre of the imu part, {l,r}_foot at the middle of each sole.
 
 Usage:
@@ -175,6 +177,11 @@ def main() -> None:
         j.set("axis", fmt(-np.array([float(x) for x in j.get("axis").split()])))
       elif np.dot(axis[name], JOINT_AXES[joint]) < 0.999:
         raise SystemExit(f"{name} isn't along {JOINT_AXES[joint]}: {axis[name]}")
+      # Gear slack: a passive joint right after the servo's, about the same axis
+      # (the "backlash" default class in robot.xml sets its range).
+      backlash = ET.Element("joint", axis=j.get("axis"), name=f"{name}_backlash", type="hinge",
+                            **{"class": "backlash"})
+      body.insert(list(body).index(j) + 1, backlash)
 
     # Sole spheres and the foot site, in the lower leg's frame.
     leg = bodies[body_of_joint[f"{side}_knee"]]
@@ -213,7 +220,7 @@ def main() -> None:
   for tag in ("actuator", "sensor"):
     out.append(copy.deepcopy(template.find(tag)))
   keyframe = ET.SubElement(out, "keyframe")
-  ET.SubElement(keyframe, "key", name="home", qpos=fmt([0, 0, home_z, 1, 0, 0, 0] + [0] * 6),
+  ET.SubElement(keyframe, "key", name="home", qpos=fmt([0, 0, home_z, 1, 0, 0, 0] + [0] * 12),
                 ctrl=fmt([0] * 6))
   out.append(copy.deepcopy(template.find("equality")))
   ET.indent(out, space="  ")

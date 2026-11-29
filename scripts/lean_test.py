@@ -205,6 +205,7 @@ def run_sim(schedule, log, com_x_mm):
   import mujoco
   from gnoci_v2.control.filter import ComplementaryFilter
   from gnoci_v2.control.imu_hwi import FILTER_TAU
+  from gnoci_v2.sim_mj.joints import JointIndex
 
   model = sim_model(com_x_mm)
   sim_dt = model.opt.timestep
@@ -212,8 +213,7 @@ def run_sim(schedule, log, com_x_mm):
   data = mujoco.MjData(model)
   mujoco.mj_resetDataKeyframe(model, data, model.key("home").id)
   mujoco.mj_forward(model, data)
-  qadr = [model.jnt_qposadr[model.joint(j).id] for j in JOINTS]
-  dadr = [model.jnt_dofadr[model.joint(j).id] for j in JOINTS]
+  joints = JointIndex(model, JOINTS)  # Read with the gear slack, as the servos do.
   act = [model.actuator(j).id for j in JOINTS]
   gyro_adr = model.sensor_adr[model.sensor("gyro").id]
   acc_adr = model.sensor_adr[model.sensor("accelerometer").id]
@@ -235,8 +235,8 @@ def run_sim(schedule, log, com_x_mm):
     accel, gyro = sensors()
     gravity = filt.gravity
     target = schedule.target()
-    pos = data.qpos[qadr].copy()
-    obs = observation(gyro, gravity, pos, data.qvel[dadr].copy(), target)
+    pos = joints.angles(data.qpos)
+    obs = observation(gyro, gravity, pos, joints.velocities(data.qvel), target)
     log.add(k * DT, obs, target, gravity, accel, np.full(6, np.nan), schedule)
     running = schedule.step(gravity, gyro, pos)
     data.ctrl[act] = target

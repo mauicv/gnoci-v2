@@ -24,6 +24,7 @@ import argparse
 from pathlib import Path
 
 import mujoco
+from gnoci_v2.sim_mj.joints import JointIndex
 import numpy as np
 
 from gnoci_v2.control.filter import ComplementaryFilter
@@ -46,8 +47,7 @@ def run_policy(policy, steps):
   data = mujoco.MjData(model)
   mujoco.mj_resetDataKeyframe(model, data, model.key("home").id)
   mujoco.mj_forward(model, data)
-  qadr = [model.jnt_qposadr[model.joint(j).id] for j in JOINTS]
-  dadr = [model.jnt_dofadr[model.joint(j).id] for j in JOINTS]
+  joints = JointIndex(model, JOINTS)  # Read with the gear slack, as the servos do.
   act = [model.actuator(j).id for j in JOINTS]
   imu = model.site("imu").id
   gyro_adr = model.sensor_adr[model.sensor("gyro").id]
@@ -64,7 +64,8 @@ def run_policy(policy, steps):
   targets, phases, tilts = [], [], []
   for _ in range(steps):
     _, gyro = sensors()
-    obs = np.concatenate([gyro, filt.gravity, np.zeros(3), data.qpos[qadr], data.qvel[dadr],
+    obs = np.concatenate([gyro, filt.gravity, np.zeros(3), joints.angles(data.qpos),
+                          joints.velocities(data.qvel),
                           last_action, np.cos(phase), np.sin(phase)])
     action = np.asarray(policy.predict(obs), dtype=float)
     target = policy.action_scale * action
