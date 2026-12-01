@@ -34,6 +34,20 @@ class JoystickHWI:
 
         self.axis_info = {axis: self.dev.absinfo(axis) for axis, _ in self.axes}
         self.raw = {axis: info.value for axis, info in self.axis_info.items()}
+        # Buttons pressed since take_press last cleared them (evdev key codes).
+        self.presses = set()
+
+    def take_press(self, code):
+        """Whether the button was pressed since the last call (or clear_presses).
+
+        Presses are only seen by read(), so call it regularly.
+        """
+        pressed = code in self.presses
+        self.presses.discard(code)
+        return pressed
+
+    def clear_presses(self):
+        self.presses.clear()
 
     def _normalize(self, axis):
         """Returns the axis from -1 to 1, with the dead zone removed."""
@@ -53,6 +67,8 @@ class JoystickHWI:
             for event in self.dev.read():
                 if event.type == ecodes.EV_ABS and event.code in self.raw:
                     self.raw[event.code] = event.value
+                elif event.type == ecodes.EV_KEY and event.value == 1:  # 1: down.
+                    self.presses.add(event.code)
         except BlockingIOError:
             pass  # No new events since the last read.
         except OSError as error:

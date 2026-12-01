@@ -32,11 +32,12 @@ class Main:
             torque_off=False,
             verbose=False,
             fall_tilt=60.0,
+            joystick_hwi=None,
         ):
         # Load the policy first: a wrong model name fails before any hardware opens.
 
         self.policy = PolicyRunner(model_name)
-        self.joystick_hwi = JoystickHWI()
+        self.joystick_hwi = joystick_hwi if joystick_hwi is not None else JoystickHWI()
         self.contact_hwi = ContactHWI()
         self.servo_hwi = ServoHWI()
         self.last_action = np.zeros(6)
@@ -75,6 +76,7 @@ class Main:
         self.servo_hwi.init_servos()  # Blocks until the servos reach home.
         self.get_imu()  # Fails here, before walking, if the IMU isn't running.
         self.reset_phase()
+        self.last_action = np.zeros(6)  # As a training episode starts.
         if self.torque_off:
             self.servo_hwi.disable()
         self.ready = True
@@ -135,12 +137,15 @@ class Main:
         """Degrees from upright, from the filter's gravity at the latest observation."""
         return float(np.degrees(np.arccos(np.clip(-self.gravity[2], -1.0, 1.0))))
 
-    def start(self, channel=None, recorder=None):
+    def start(self, channel=None, recorder=None, should_stop=None):
         """Runs the control loop until interrupted, or until the robot falls.
 
         recorder: a Recorder that gets every step's observation, action, target
         and the filter's gravity.
-        Returns "fell" if it stopped because the robot tipped over.
+        should_stop: optional function, called each step after the observation
+        (which reads the joystick); the loop stops when it returns True.
+        Returns "fell" if it stopped because the robot tipped over, "stopped"
+        if should_stop stopped it.
         """
         if not self.ready:
             raise RuntimeError("Main process not ready")
@@ -165,6 +170,10 @@ class Main:
             if recorder is not None:
                 recorder.add(start_time, observation, action, target, self.gravity,
                              self.accel, self.read_voltages())
+
+            if should_stop is not None and should_stop():
+                print(f"Stopped after {step * self.dt:.1f} s")
+                return "stopped"
 
             if self.fall_tilt:
                 tilted_steps = tilted_steps + 1 if self.tilt() > self.fall_tilt else 0
