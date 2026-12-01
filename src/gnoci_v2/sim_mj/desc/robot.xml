@@ -18,12 +18,9 @@
         <position kp="17.8" kv="0.0" forcerange="-3.35 3.35" />
       </default>
       <default class="backlash">
-        <!-- Gear slack: a passive joint after each servo joint, free over +/- 0.5 deg
-             (as Open Duck Mini). No frictionloss, so randomize.py leaves it alone.
-             Armature 0.001, not ODM's 0.01: it adds to the link's own inertia in the
-             gap (0.0014-0.0047), and 0.01 made the links 3-8x too heavy there. A stiff
-             limit (4 ms; the default is 20 ms) keeps the light joint inside its range. -->
-        <joint damping="0.01" frictionloss="0" armature="0.001" limited="true" range="-0.008726646259971648 0.008726646259971648" solreflimit="0.004 1" />
+        <!-- Gear slack: a passive joint after each servo joint, free over +/- 0.5 deg,
+             with Open Duck Mini's settings. No frictionloss, so randomize.py leaves it alone. -->
+        <joint damping="0.01" frictionloss="0" armature="0.01" limited="true" range="-0.008726646259971648 0.008726646259971648" />
       </default>
       <default class="visual">
         <geom type="mesh" contype="0" conaffinity="0" group="2" />
