@@ -14,10 +14,12 @@ import numpy as np
 import onnxruntime as ort
 import pytest
 
-from gnoci_v2.training.convert import export_onnx, make_deterministic_policy, make_ppo_network
+from gnoci_v2.training.convert import (
+    export_onnx, make_deterministic_policy, make_ppo_network, policy_obs_size,
+)
 
 # Policy observation (see joystick.py's _get_obs) and privileged critic state.
-OBS_SHAPES = {"state": (31,), "privileged_state": (75,)}
+OBS_SHAPES = {"state": (33,), "privileged_state": (75,)}
 
 
 @pytest.fixture(scope="module")
@@ -41,7 +43,8 @@ def random_checkpoint():
 
 def test_jax2onnx_converstion(tmpdir, random_checkpoint):
     normalizer, policy = random_checkpoint
-    path = export_onnx(make_deterministic_policy(normalizer, policy), tmpdir)
+    path = export_onnx(make_deterministic_policy(normalizer, policy), tmpdir,
+                       policy_obs_size(normalizer))
     session = ort.InferenceSession(path)
     (inp,), (out,) = session.get_inputs(), session.get_outputs()
     assert inp.shape[1:] == [OBS_SHAPES["state"][0]]
@@ -53,7 +56,7 @@ def test_onnx_matches_flax_policy(tmpdir, random_checkpoint, obs_scale):
     """The saved ONNX model gives the same actions as the flax policy."""
     normalizer, policy = random_checkpoint
     deterministic_policy = make_deterministic_policy(normalizer, policy)
-    session = ort.InferenceSession(export_onnx(deterministic_policy, tmpdir))
+    session = ort.InferenceSession(export_onnx(deterministic_policy, tmpdir, policy_obs_size(normalizer)))
 
     # Observations around the normalizer's distribution, or far outside it.
     mean, std = normalizer["mean"]["state"], normalizer["std"]["state"]

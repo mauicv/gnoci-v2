@@ -27,7 +27,7 @@ def load_checkpoint(path):
 def make_ppo_network(obs_shapes, action_size=6):
     """The PPO networks as training builds them.
 
-    obs_shapes: {"state": (31,), "privileged_state": (75,)}, the shape of each
+    obs_shapes: e.g. {"state": (33,), "privileged_state": (75,)}, the shape of each
     observation the normalizer tracks.
     """
     ppo_config = locomotion_params.brax_ppo_config(
@@ -76,11 +76,17 @@ def write_model_config(model_dir, action_scale):
     return path
 
 
-def export_onnx(deterministic_policy, tmpdir):
+def policy_obs_size(normalizer):
+    """The length of the policy observation the checkpoint was trained on."""
+    return normalizer["mean"]["state"].shape[0]
+
+
+def export_onnx(deterministic_policy, tmpdir, obs_size):
+    """obs_size: the policy observation's length, policy_obs_size(normalizer)."""
     path = f"{tmpdir}/policy.onnx"
     to_onnx(
         deterministic_policy,
-        [("B", 31)],
+        [("B", obs_size)],
         return_mode="file",
         output_path=path,
     )

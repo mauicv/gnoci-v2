@@ -16,6 +16,7 @@ from gnoci_v2.training.convert import (
     export_onnx,
     load_checkpoint,
     make_deterministic_policy,
+    policy_obs_size,
     write_model_config,
 )
 
@@ -45,6 +46,6 @@ if __name__ == "__main__":
     model_dir.mkdir(parents=True, exist_ok=True)
     normalizer, policy = load_checkpoint(checkpoint_path)
     deterministic_policy = make_deterministic_policy(normalizer, policy)
-    export_onnx(deterministic_policy, model_dir)
+    export_onnx(deterministic_policy, model_dir, policy_obs_size(normalizer))
     config_path = write_model_config(model_dir, action_scale)
     print(f"Exported {model_dir / 'policy.onnx'}, action_scale {action_scale} in {config_path}")
