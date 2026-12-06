@@ -120,6 +120,7 @@
             <geom name="left_sole_toe_right" type="sphere" class="foot" size="0.0214985" pos="0.0503093 -0.130128 0.0226" />
             <geom name="left_sole_toe_left" type="sphere" class="foot" size="0.0214985" pos="0.0503093 -0.130128 -0.0022" />
             <site name="l_foot" pos="0.00677821 -0.137162 0.0102" group="5" />
+            <site name="l_tof" pos="0.013619 -0.118368 0.0102" zaxis="-0.34202 -0.939693 0" group="5" />
           </body>
         </body>
       </body>
@@ -169,6 +170,7 @@
             <geom name="right_sole_toe_right" type="sphere" class="foot" size="0.0214985" pos="0.0503093 0.130128 -0.0022" />
             <geom name="right_sole_toe_left" type="sphere" class="foot" size="0.0214985" pos="0.0503093 0.130128 0.0226" />
             <site name="r_foot" pos="0.00677821 0.137162 0.0102" group="5" />
+            <site name="r_tof" pos="0.013619 0.118368 0.0102" zaxis="-0.34202 0.939693 0" group="5" />
           </body>
         </body>
       </body>

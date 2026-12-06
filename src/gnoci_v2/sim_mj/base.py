@@ -58,6 +58,11 @@ class GnociV2Env(mjx_env.MjxEnv):
     self._mjx_model = mjx.put_model(self._mj_model)
     self._xml_path = xml_path
 
+    self._tof_site_ids = jp.array(
+        [self._mj_model.site(s).id for s in consts.TOF_SITES]
+    )
+    self._floor_z = float(self._mj_model.geom(consts.FLOOR_GEOM).pos[2])
+
 
   # Sensor readings.
   def get_gravity(self, data: mjx.Data) -> jax.Array:
@@ -98,6 +103,20 @@ class GnociV2Env(mjx_env.MjxEnv):
         mjx_env.get_sensor_data(self.mj_model, data, sensor_name)
         for sensor_name in consts.FEET_POS_SENSOR
     ])
+
+  def get_tof(self, data: mjx.Data) -> jax.Array:
+    """(2,) foot ToF distances (left, right): from each ToF site along its +z axis to
+    the floor plane, or -1 when the ray points level or up, as a MuJoCo rangefinder.
+
+    A single ray against the floor only: the same as a rangefinder on the flat floor
+    unless another part of the robot (the other foot) is in the ray's way. A site below
+    the floor gives a negative distance (a rangefinder gives -1 there).
+    """
+    pos = data.site_xpos[self._tof_site_ids]  # (2, 3)
+    ray = data.site_xmat[self._tof_site_ids].reshape(-1, 3, 3)[:, :, 2]  # (2, 3) +z axes
+    down = -ray[:, 2]
+    hit = down > 1e-6
+    return jp.where(hit, (pos[:, 2] - self._floor_z) / jp.where(hit, down, 1.0), -1.0)
 
   # Accessors.
 

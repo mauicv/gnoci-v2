@@ -39,6 +39,13 @@ FEET_GEOMS = LEFT_FEET_GEOMS + RIGHT_FEET_GEOMS
 
 FEET_POS_SENSOR = [f"{site}_pos" for site in FEET_SITES]
 
+# Foot ToF distance sensors: each site's +z axis is the ray. Read with
+# GnociV2Env.get_tof, not a <rangefinder>: MJX raycasts a rangefinder against every
+# mesh triangle in the model, which made a step about 120x slower.
+TOF_SITES = ["l_tof", "r_tof"]
+
+FLOOR_GEOM = "floor"
+
 ROOT_BODY = "body_main"
 
 GRAVITY_SENSOR = "upvector"

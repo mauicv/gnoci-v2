@@ -34,8 +34,10 @@ def default_config() -> config_dict.ConfigDict:
               gravity=0.05,
               linvel=0.1,
               gyro=0.2,  # angvel.
+              tof=0.003,  # m
           ),
       ),
+      tof_max_range=0.2,  # m; foot ToF readings are clipped to [0, this].
       reward_config=config_dict.create(
           scales=config_dict.create(
               # Tracking related rewards.
@@ -533,6 +535,20 @@ class GnociV2Joystick(GnociV2Env):
         * self._config.noise_config.scales.linvel
     )
 
+    # Foot ToF distances; a ray that misses the floor (-1) reads as out of range.
+    max_range = self._config.tof_max_range
+    tof = self.get_tof(data)
+    tof = jp.where(tof < 0, max_range, tof)
+    info["rng"], noise_rng = jax.random.split(info["rng"])
+    noisy_tof = jp.clip(
+        tof
+        + (2 * jax.random.uniform(noise_rng, shape=tof.shape) - 1)
+        * self._config.noise_config.level
+        * self._config.noise_config.scales.tof,
+        0.0,
+        max_range,
+    )
+
     state = jp.hstack([
         noisy_gyro,  # 3
         noisy_gravity,  # 3
@@ -540,7 +556,8 @@ class GnociV2Joystick(GnociV2Env):
         noisy_joint_angles - self._default_pose,  # 6
         noisy_joint_vel,  # 6
         last_act,  # 6
-        phase,
+        phase,  # 4
+        noisy_tof,  # 2
     ])
 
     accelerometer = self.get_accelerometer(data)
@@ -562,6 +579,7 @@ class GnociV2Joystick(GnociV2Env):
         contact,  # 2
         feet_vel,  # 4*3
         info["feet_air_time"],  # 2
+        tof,  # 2, without noise or clipping
     ])
 
     return {

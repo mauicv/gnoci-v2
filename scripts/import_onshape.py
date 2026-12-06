@@ -25,7 +25,8 @@ What it does to the export:
   where the edge arc meets the top of the part.
 - Each servo joint is followed by a passive {joint}_backlash joint (gear slack,
   as Open Duck Mini; the range is in robot.xml's "backlash" default class).
-- Sites: imu at the centre of the imu part, {l,r}_foot at the middle of each sole.
+- Sites: imu at the centre of the imu part, {l,r}_foot at the middle of each sole,
+  and {l,r}_tof (the foot ToF sensors) TOF_HEIGHT above it, +z pointing down.
 
 Usage:
   uv run python scripts/import_onshape.py [--export onshape-to-robot]
@@ -51,6 +52,8 @@ JOINT_AXES = {"hip_lat": (1, 0, 0), "hip": (0, 1, 0), "knee": (0, 1, 0)}
 SOLE_PART = "{side}_foot_tpu_layer"
 IMU_PART = "imu"
 SITE_SHORT = {"left": "l", "right": "r"}
+# Height of the ToF sensors above the sole (m), a placeholder until the mount is designed.
+TOF_HEIGHT = 0.02
 
 
 def fmt(values) -> str:
@@ -193,6 +196,11 @@ def main() -> None:
     middle = (lo + hi) / 2
     leg.append(ET.Element("site", name=f"{SITE_SHORT[side]}_foot",
                           pos=fmt(to_body(d, leg_id, middle)), group="5"))
+    # ToF sensor: TOF_HEIGHT above the middle of the sole, its +z (the ray) straight down.
+    down = d.xmat[leg_id].reshape(3, 3).T @ np.array([0.0, 0.0, -1.0])
+    leg.append(ET.Element("site", name=f"{SITE_SHORT[side]}_tof",
+                          pos=fmt(to_body(d, leg_id, middle + [0, 0, TOF_HEIGHT])),
+                          zaxis=fmt(down), group="5"))
 
   # Joint (and so qpos and actuator) order is the body tree's: left leg first.
   for side in SIDES:
